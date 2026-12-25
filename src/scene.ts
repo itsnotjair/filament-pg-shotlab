@@ -1707,6 +1707,16 @@ export function createShotLab(
   };
 }
 
+/**
+ * Pure shot-math surface (pose keyframes, FK, jump profile, launch solver).
+ * Exported so tooling such as the demo-video generator (video/gen_pose_data.mjs)
+ * animates from exactly the same biomechanics as the live scene.
+ */
+export const shotMath = {
+  buildShot, poseAt, jumpYAt, handWorld, rootPosFor, jointMats,
+  solveLaunch, planApexAt, solveArm, shoulderYZ, legVert, hipsWorldY,
+};
+
 export function filamentAssetUrls(): string[] {
   return [PLASTIC_URL, NONLIT_URL, IBL_URL];
 }
