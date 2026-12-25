@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PG ShotLab — Filament 3D Point Guard Shooting Biomechanics</title>
+    <meta name="description" content="Google Filament WebGL2/WASM 3D lab simulating NBA point guard shooting biomechanics and ball physics across 118 guards." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23e07b2a'/%3E%3Cpath d='M2 16h28M16 2v28M5 6c6 5 6 15 0 20M27 6c-6 5-6 15 0 20' stroke='%23302018' stroke-width='2' fill='none'/%3E%3C/svg%3E" />
+    <!-- Filament's Emscripten loader finds filament.wasm next to this script,
+         so filament.js is served (not bundled) from the site root by the
+         Vite plugin in vite.config.ts. It must load before src/main.ts. -->
+    <script src="filament.js"></script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; }
+      #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffb37a; font: 600 15px/1.5 system-ui, sans-serif; background: #05070d; z-index: 99; letter-spacing: .02em; }
+    </style>
+  </head>
+  <body>
+    <div id="boot">Loading Filament WebAssembly runtime…</div>
+
+    <div id="app">
+      <!-- ======================= SIDEBAR / ROSTER ======================= -->
+      <aside id="sidebar">
+        <header class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#e07b2a"/><path d="M2 16h28M16 2v28M5 6c6 5 6 15 0 20M27 6c-6 5-6 15 0 20" stroke="#302018" stroke-width="2" fill="none"/></svg>
+          </div>
+          <div>
+            <h1>PG SHOTLAB</h1>
+            <p>Filament WebGL2 · 3D shooting biomechanics</p>
+          </div>
+        </header>
+
+        <div class="search-row">
+          <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="searchInput" type="search" placeholder="Search 118 point guards…  (e.g. Curry, Fultz)" autocomplete="off" />
+        </div>
+
+        <div id="tierPills" class="pills" role="group" aria-label="Tier filter">
+          <button class="pill active" data-tier="All">All</button>
+          <button class="pill" data-tier="Hall of Famer">Hall of Famers</button>
+          <button class="pill" data-tier="All-Star">All-Stars</button>
+          <button class="pill" data-tier="Role Player">Role Players</button>
+          <button class="pill" data-tier="Draft Bust">Draft Busts</button>
+          <button class="pill" data-tier="Cult Classic">Cult Classics</button>
+        </div>
+
+        <div class="filter-row">
+          <label>Motion
+            <select id="motionSelect">
+              <option value="All">All motions</option>
+              <option>One-Motion</option>
+              <option>Two-Motion</option>
+              <option>Push-Hybrid</option>
+              <option>Set-Shot</option>
+            </select>
+          </label>
+          <label>Era
+            <select id="eraSelect">
+              <option value="All">All eras</option>
+              <option>1960s</option><option>1970s</option><option>1980s</option>
+              <option>1990s</option><option>2000s</option><option>2010s</option><option>2020s</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="roster-head">
+          <button id="randomBtn" class="random-btn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9A8 8 0 0 0 5.6 5.6L4 7m16 8-1.6 1.4A8 8 0 0 1 4 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            Random Player
+          </button>
+          <span id="rosterCount">118 guards</span>
+        </div>
+
+        <div id="rosterList" class="roster" role="listbox" aria-label="Point guard roster"></div>
+        <p class="side-foot">Click a guard to load his exact dip, set point, jump timing, flare &amp; arc into the 3D rig.</p>
+      </aside>
+
+      <!-- ======================= STAGE ======================= -->
+      <main id="stage">
+        <div id="viewport">
+          <canvas id="glCanvas"></canvas>
+
+          <div id="loadingOverlay">
+            <div class="spinner"></div>
+            <p id="loadMsg">Initializing Filament engine, PBR materials &amp; IBL…</p>
+            <p class="load-sub">filament.wasm · plastic.filamat · default_env IBL</p>
+          </div>
+          <div id="errorOverlay" hidden>
+            <h2>Filament failed to start</h2>
+            <p id="errorMsg">WebGL2 or the WASM runtime was unavailable.</p>
+            <p class="load-sub">Try a recent Chrome / Edge / Firefox / Safari with hardware acceleration enabled, served over http(s).</p>
+          </div>
+
+          <!-- top-left: current player + phase tracker -->
+          <section id="playerHud" class="glass">
+            <div class="hud-top">
+              <div>
+                <h2 id="playerName">Stephen Curry</h2>
+                <p id="playerMeta">6'2" · Right hand · One-Motion</p>
+              </div>
+              <span id="tierBadge" class="badge tier-allstar">All-Star</span>
+            </div>
+            <ol id="phaseSteps">
+              <li data-phase="stance"><span class="dot"></span>Stance</li>
+              <li data-phase="dip"><span class="dot"></span>Dip &amp; Align</li>
+              <li data-phase="rise"><span class="dot"></span>Rise</li>
+              <li data-phase="release"><span class="dot"></span>Release</li>
+              <li data-phase="follow"><span class="dot"></span>Follow-Through</li>
+            </ol>
+          </section>
+
+          <!-- top-right: live telemetry -->
+          <section id="telemetry" class="glass">
+            <h3>Live telemetry</h3>
+            <div class="tel-grid">
+              <div class="tel"><span class="tel-label">Shot result</span><strong id="telResult" class="tel-result idle">— warming up —</strong></div>
+              <div class="tel"><span class="tel-label">Release time</span><strong id="telRelease">0.38s</strong>
+                <div class="mini-bar"><i id="telRelBar"></i></div></div>
+              <div class="tel"><span class="tel-label">Entry angle</span><strong id="telEntry">—</strong></div>
+              <div class="tel"><span class="tel-label">Apex height</span><strong id="telApex">—</strong></div>
+            </div>
+          </section>
+
+          <div id="resultBanner" hidden></div>
+          <div id="orbitHint" hidden>Drag to orbit · scroll to zoom</div>
+
+          <!-- right: scouting report + compare + manual override -->
+          <aside id="scoutCard" class="glass">
+            <h3>Scouting report</h3>
+            <div id="paramGrid" class="param-grid"></div>
+            <p id="scoutNote"></p>
+
+            <div id="compareWrap" hidden>
+              <h4>Compare Ghost <span id="ghostName"></span></h4>
+              <table class="compare-table">
+                <thead><tr><th></th><th id="cmpMain">Main</th><th id="cmpGhost">Ghost</th></tr></thead>
+                <tbody id="compareBody"></tbody>
+              </table>
+            </div>
+
+            <div class="override-head">
+              <label class="switch-row">
+                <input type="checkbox" id="overrideToggle" />
+                <span class="switch"></span> Manual override
+              </label>
+              <button id="overrideReset" type="button" class="mini-btn" hidden>Reset</button>
+            </div>
+            <div id="overridePanel" hidden>
+              <label>Dip depth <output id="ov-dipDepth-out"></output>
+                <input type="range" class="ov-field" data-key="dipDepth" min="0" max="1" step="0.01" /></label>
+              <label>Set point
+                <select id="ov-setPoint" class="ov-field" data-key="setPointHeight">
+                  <option>chest</option><option>chin</option><option>nose</option>
+                  <option>eyebrow</option><option>forehead</option><option>above-head</option>
+                </select></label>
+              <label>Release timing offset <output id="ov-releaseTimingOffset-out"></output>
+                <input type="range" class="ov-field" data-key="releaseTimingOffset" min="-0.15" max="0.12" step="0.005" /></label>
+              <label>Release speed <output id="ov-releaseSpeedSec-out"></output>
+                <input type="range" class="ov-field" data-key="releaseSpeedSec" min="0.32" max="0.65" step="0.01" /></label>
+              <label>Jump height (in) <output id="ov-jumpHeightInches-out"></output>
+                <input type="range" class="ov-field" data-key="jumpHeightInches" min="0" max="16" step="0.5" /></label>
+              <label>Forward sway (in) <output id="ov-forwardSwayInches-out"></output>
+                <input type="range" class="ov-field" data-key="forwardSwayInches" min="0" max="8" step="0.25" /></label>
+              <label>Elbow flare (°) <output id="ov-elbowFlareDeg-out"></output>
+                <input type="range" class="ov-field" data-key="elbowFlareDeg" min="0" max="40" step="1" /></label>
+              <label>Launch angle (°) <output id="ov-releaseAngleDeg-out"></output>
+                <input type="range" class="ov-field" data-key="releaseAngleDeg" min="42" max="58" step="0.5" /></label>
+            </div>
+          </aside>
+
+          <!-- bottom control deck -->
+          <section id="deck" class="glass">
+            <div class="deck-group deck-dist">
+              <label class="deck-label" for="distSlider">Shot distance <strong id="distVal">22 ft</strong></label>
+              <input id="distSlider" type="range" min="10" max="35" step="0.5" value="22" />
+              <div class="dist-scale"><span>10′</span><span>FT line</span><span>3PT</span><span>35′</span></div>
+            </div>
+
+            <div class="deck-group">
+              <span class="deck-label">Playback</span>
+              <div class="seg" id="speedSeg">
+                <button data-speed="0.25">0.25×</button>
+                <button data-speed="0.5" class="active">0.5×</button>
+                <button data-speed="1">1.0×</button>
+              </div>
+            </div>
+
+            <div class="deck-group">
+              <span class="deck-label">Camera</span>
+              <div class="seg" id="camSeg">
+                <button data-cam="side" class="active">Side Biomech</button>
+                <button data-cam="behind">Behind Shooter</button>
+                <button data-cam="rim">Rim View</button>
+                <button data-cam="orbit">Free Orbit</button>
+              </div>
+            </div>
+
+            <div class="deck-group deck-actions">
+              <button id="pauseBtn" class="action-btn" type="button">Pause</button>
+              <button id="shootBtn" class="action-btn primary" type="button">Shoot now</button>
+            </div>
+
+            <div class="deck-group deck-ghost">
+              <label class="switch-row small">
+                <input type="checkbox" id="ghostToggle" />
+                <span class="switch"></span> Compare Ghost
+              </label>
+              <select id="ghostSelect" aria-label="Compare ghost player"></select>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

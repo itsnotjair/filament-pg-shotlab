@@ -1,0 +1,43 @@
+// Transparent ("fade") lit PBR material — used for the Compare Ghost skeleton
+// and the glass backboard. Source taken from Filament's own sample materials
+// (samples/materials/sandboxLitFade.mat). Compile with matc to use directly:
+//   matc -a opengl -p mobile -o public/materials/litFade.filamat materials/litFade.mat
+// At runtime the ShotLab first tries to harvest an equivalent blended
+// MaterialInstance from Filament's built-in glTF material factory; if that is
+// unavailable it falls back to the opaque plastic material tinted cyan.
+material {
+    name : LitFade,
+    shadingModel : lit,
+    blending : fade,
+    parameters : [
+        { type : float,  name : alpha },
+        { type : float3, name : baseColor },
+        { type : float,  name : roughness },
+        { type : float,  name : metallic },
+        { type : float,  name : reflectance },
+        { type : float3, name : sheenColor },
+        { type : float,  name : sheenRoughness },
+        { type : float,  name : clearCoat },
+        { type : float,  name : clearCoatRoughness },
+        { type : float,  name : anisotropy },
+        { type : float4, name : emissive }
+    ],
+    specularAntiAliasing : true
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        material.baseColor.rgb = materialParams.baseColor * materialParams.alpha;
+        material.baseColor.a = materialParams.alpha;
+        material.roughness = materialParams.roughness;
+        material.metallic = materialParams.metallic;
+        material.reflectance = materialParams.reflectance;
+        material.sheenColor = materialParams.sheenColor;
+        material.sheenRoughness = materialParams.sheenRoughness;
+        material.clearCoat = materialParams.clearCoat;
+        material.clearCoatRoughness = materialParams.clearCoatRoughness;
+        material.anisotropy = materialParams.anisotropy;
+        material.emissive = materialParams.emissive;
+    }
+}

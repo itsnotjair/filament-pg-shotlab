@@ -1,0 +1,19 @@
+// Unlit vertex-color material (official Filament v1.53.4 compiled build is
+// shipped as public/materials/nonlit.filamat). Used for the trajectory line
+// strip, whose COLOR attribute carries per-point fading.
+material {
+    name : nonlit,
+    requires : [
+        color
+    ],
+    shadingModel : unlit,
+    culling : none,
+    featureLevel: 0
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        material.baseColor = getColor();
+    }
+}

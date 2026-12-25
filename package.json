@@ -1,0 +1,22 @@
+{
+  "name": "filament-pg-shotlab",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Filament WebGL2/WASM 3D NBA point-guard shooting biomechanics lab with a 118-player dataset",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "validate:data": "node -e \"const d=require('./src/data/pointGuards.json'); console.log(d.length+' guards'); if(d.length<100) process.exit(1)\""
+  },
+  "dependencies": {
+    "filament": "1.53.4",
+    "gl-matrix": "^3.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10"
+  }
+}
